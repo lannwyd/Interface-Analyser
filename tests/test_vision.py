@@ -6,6 +6,7 @@ from config import Confidence, Severity
 from models.finding import Finding
 from vision.color_analyzer import ColorAnalyzer
 from vision.element_detector import ElementDetector, compute_iou
+from vision.image_loader import load_bgr_image, load_pil_image
 from vision.ocr_engine import OCREngine
 from vision.overlay import OverlayRenderer
 
@@ -72,3 +73,12 @@ def test_overlay_renderer_draws_boxes(synthetic_form_image):
     out = OverlayRenderer().annotate_findings(src, [finding])
     assert out.size == src.size
     assert out.mode == "RGB"
+
+
+def test_image_loader_handles_bytes_and_paths(synthetic_form_image):
+    raw_bytes = synthetic_form_image.read_bytes()
+    pil_img = load_pil_image(raw_bytes)
+    assert pil_img.mode == "RGB"
+    bgr = load_bgr_image(synthetic_form_image)
+    assert bgr is not None and bgr.shape[2] == 3
+    assert load_bgr_image("/nonexistent/file.png") is None

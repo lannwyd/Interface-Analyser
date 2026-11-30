@@ -97,7 +97,11 @@ class ElementDetector:
         }
 
         if 12 <= w <= 34 and 12 <= h <= 34 and 0.75 <= aspect <= 1.35:
-            return (ElementType.RADIO if corner_roundness > 0.25 else ElementType.CHECKBOX), style_meta
+            if self._is_closed_toggle_control(crop_bgr):
+                return (
+                    ElementType.RADIO if corner_roundness > 0.25 else ElementType.CHECKBOX
+                ), style_meta
+            return ElementType.UNKNOWN, style_meta
 
         if h >= 120 and w >= 200:
             return ElementType.CONTAINER, style_meta
@@ -116,6 +120,24 @@ class ElementDetector:
             return ElementType.UNKNOWN, style_meta
 
         return ElementType.UNKNOWN, style_meta
+
+    @staticmethod
+    def _is_closed_toggle_control(crop_bgr: np.ndarray) -> bool:
+        """Distinguish closed checkbox/radio outlines from open font glyphs (e.g. 'n', 'U', 'S')."""
+        h, w = crop_bgr.shape[:2]
+        if h < 14 or w < 14:
+            return False
+        gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
+        bg_val = float(np.median(gray))
+        # Check center is close to background (hollow interior) and all 4 sides contain border strokes.
+        center = gray[h // 3 : (2 * h) // 3, w // 3 : (2 * w) // 3]
+        if center.size == 0 or abs(float(center.mean()) - bg_val) > 35:
+            return False
+        top_diff = float(np.max(np.abs(gray[0:3, 3:-3].astype(np.float32) - bg_val)))
+        bot_diff = float(np.max(np.abs(gray[-3:, 3:-3].astype(np.float32) - bg_val)))
+        left_diff = float(np.max(np.abs(gray[3:-3, 0:3].astype(np.float32) - bg_val)))
+        right_diff = float(np.max(np.abs(gray[3:-3, -3:].astype(np.float32) - bg_val)))
+        return min(top_diff, bot_diff, left_diff, right_diff) > 25
 
     @staticmethod
     def _has_clear_input_interior(crop_bgr: np.ndarray) -> bool:
@@ -167,14 +189,14 @@ class ElementDetector:
         for cand in sorted_els:
             if any(compute_iou(cand.bbox, prev.bbox) >= iou_threshold for prev in kept):
                 continue
-            # Do not report small glyph fragments inside a text field as standalone radio/checkbox widgets.
+            # Do not report small glyph fragments inside a text field or button as standalone radio/checkbox widgets.
             if cand.element_type in {ElementType.RADIO, ElementType.CHECKBOX}:
-                inside_text_field = any(
-                    prev.element_type == ElementType.TEXT_FIELD
+                inside_control = any(
+                    prev.element_type in {ElementType.TEXT_FIELD, ElementType.BUTTON}
                     and bbox_overlap_ratio(cand.bbox, prev.bbox) >= 0.85
                     for prev in kept
                 )
-                if inside_text_field:
+                if inside_control:
                     continue
             kept.append(cand)
         return kept

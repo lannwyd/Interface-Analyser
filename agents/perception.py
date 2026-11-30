@@ -1,17 +1,17 @@
 """Interface Perception Agent: detects controls, runs OCR, merges labels, and extracts RGB colors."""
 
-import cv2
 from config import Config
 from models.element import ElementType, UIElement
 from state import EvaluationState
 from vision.color_analyzer import ColorAnalyzer
 from vision.element_detector import ElementDetector, bbox_overlap_ratio
+from vision.image_loader import load_bgr_image
 from vision.ocr_engine import OCREngine
 
 
 def perception_agent(state: EvaluationState) -> dict:
     """Detect UI elements, extract grouped OCR text, promote unmatched labels, and extract RGB colors."""
-    image = cv2.imread(state["image_path"])
+    image = load_bgr_image(state["image_path"])
     if image is None:
         return {
             "elements": [],
