@@ -86,17 +86,20 @@ class ElementDetector:
             if crop_bgr.size
             else 0.0
         )
-        corner_roundness = self._estimate_corner_roundness(crop_bgr)
+        fill_rgb = self._sample_button_fill_rgb(crop_bgr)
+        corner_roundness = self._estimate_corner_roundness(crop_bgr, fill_rgb)
+        border_filled = self._has_filled_border_ring(crop_bgr)
 
         style_meta = {
-            "is_filled": saturation > 35 or brightness < 210,
+            "is_filled": border_filled,
+            "fill_rgb": fill_rgb,
             "brightness": round(brightness, 1),
             "saturation": round(saturation, 1),
             "corner_roundness": round(corner_roundness, 2),
             "aspect_ratio": round(aspect, 2),
         }
 
-        if 12 <= w <= 34 and 12 <= h <= 34 and 0.75 <= aspect <= 1.35:
+        if 14 <= w <= 34 and 14 <= h <= 34 and 0.75 <= aspect <= 1.35:
             if self._is_closed_toggle_control(crop_bgr):
                 return (
                     ElementType.RADIO if corner_roundness > 0.25 else ElementType.CHECKBOX
@@ -122,6 +125,41 @@ class ElementDetector:
         return ElementType.UNKNOWN, style_meta
 
     @staticmethod
+    def _sample_button_fill_rgb(crop_bgr: np.ndarray) -> tuple[int, int, int]:
+        """Sample median RGB along inner horizontal edge strips (avoiding center label text)."""
+        h, w = crop_bgr.shape[:2]
+        if h < 10 or w < 10:
+            rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
+            med = np.median(rgb.reshape(-1, 3), axis=0)
+            return tuple(int(round(v)) for v in med)
+        strip = np.vstack(
+            [
+                crop_bgr[2 : max(3, h // 5), 4 : max(5, w - 4)].reshape(-1, 3),
+                crop_bgr[min(h - 3, (4 * h) // 5) : h - 2, 4 : max(5, w - 4)].reshape(-1, 3),
+            ]
+        )
+        med_bgr = np.median(strip, axis=0)
+        return (int(round(med_bgr[2])), int(round(med_bgr[1])), int(round(med_bgr[0])))
+
+    @staticmethod
+    def _has_filled_border_ring(crop_bgr: np.ndarray) -> bool:
+        """True if outer edge strip has a solid colored/dark button fill rather than white page background."""
+        h, w = crop_bgr.shape[:2]
+        if h < 12 or w < 20:
+            return False
+        ring = np.vstack(
+            [
+                crop_bgr[1:4, 4 : w - 4].reshape(-1, 3),
+                crop_bgr[h - 4 : h - 1, 4 : w - 4].reshape(-1, 3),
+            ]
+        )
+        if ring.size == 0:
+            return False
+        # Require a non-white majority along the top/bottom inset bands (eliminates black text on white).
+        white_ratio = float((ring.min(axis=1) > 220).mean())
+        return white_ratio < 0.35
+
+    @staticmethod
     def _is_closed_toggle_control(crop_bgr: np.ndarray) -> bool:
         """Distinguish closed checkbox/radio outlines from open font glyphs (e.g. 'n', 'U', 'S')."""
         h, w = crop_bgr.shape[:2]
@@ -129,15 +167,14 @@ class ElementDetector:
             return False
         gray = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2GRAY)
         bg_val = float(np.median(gray))
-        # Check center is close to background (hollow interior) and all 4 sides contain border strokes.
         center = gray[h // 3 : (2 * h) // 3, w // 3 : (2 * w) // 3]
-        if center.size == 0 or abs(float(center.mean()) - bg_val) > 35:
+        if center.size == 0 or abs(float(center.mean()) - bg_val) > 30:
             return False
-        top_diff = float(np.max(np.abs(gray[0:3, 3:-3].astype(np.float32) - bg_val)))
-        bot_diff = float(np.max(np.abs(gray[-3:, 3:-3].astype(np.float32) - bg_val)))
-        left_diff = float(np.max(np.abs(gray[3:-3, 0:3].astype(np.float32) - bg_val)))
-        right_diff = float(np.max(np.abs(gray[3:-3, -3:].astype(np.float32) - bg_val)))
-        return min(top_diff, bot_diff, left_diff, right_diff) > 25
+        top_mean = float(np.mean(np.abs(gray[0:3, 3:-3].astype(np.float32) - bg_val)))
+        bot_mean = float(np.mean(np.abs(gray[-3:, 3:-3].astype(np.float32) - bg_val)))
+        left_mean = float(np.mean(np.abs(gray[3:-3, 0:3].astype(np.float32) - bg_val)))
+        right_mean = float(np.mean(np.abs(gray[3:-3, -3:].astype(np.float32) - bg_val)))
+        return min(top_mean, bot_mean, left_mean, right_mean) > 16
 
     @staticmethod
     def _has_clear_input_interior(crop_bgr: np.ndarray) -> bool:
@@ -153,19 +190,21 @@ class ElementDetector:
         return dark_ratio < 0.12
 
     @staticmethod
-    def _estimate_corner_roundness(crop_bgr: np.ndarray) -> float:
-        """Compare 3x3 corner patches against center color; larger difference indicates rounded corners."""
+    def _estimate_corner_roundness(
+        crop_bgr: np.ndarray, fill_rgb: tuple[int, int, int]
+    ) -> float:
+        """Compare 3x3 corner patches against sampled button fill color; higher means pill/rounded corners."""
         h, w = crop_bgr.shape[:2]
         if h < 12 or w < 12:
             return 0.0
-        center_color = crop_bgr[h // 2, w // 2].astype(np.float32)
+        fill_bgr = np.array([fill_rgb[2], fill_rgb[1], fill_rgb[0]], dtype=np.float32)
         corners = [
             crop_bgr[0:3, 0:3].mean(axis=(0, 1)),
             crop_bgr[0:3, w - 3 : w].mean(axis=(0, 1)),
             crop_bgr[h - 3 : h, 0:3].mean(axis=(0, 1)),
             crop_bgr[h - 3 : h, w - 3 : w].mean(axis=(0, 1)),
         ]
-        diffs = [float(np.linalg.norm(c - center_color)) for c in corners]
+        diffs = [float(np.linalg.norm(c - fill_bgr)) for c in corners]
         return min(1.0, (sum(diffs) / 4.0) / 150.0)
 
     def _deduplicate(

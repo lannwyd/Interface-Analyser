@@ -29,7 +29,10 @@ class DOMAnalyzer:
                 const hasFor = i.id && !!document.querySelector(`label[for="${i.id}"]`);
                 const wrapped = !!i.closest('label');
                 const aria = !!i.getAttribute('aria-label') || !!i.getAttribute('aria-labelledby');
-                return !hasFor && !wrapped && !aria;
+                // Also recognize a visible <label> placed inside the immediate field container (e.g. <div class="field"><label>...</label><input></div>).
+                const container = i.closest('.field, .form-group, fieldset');
+                const containerLabel = container && !!container.querySelector('label');
+                return !hasFor && !wrapped && !aria && !containerLabel;
             }).map(i => {
                 const r = i.getBoundingClientRect();
                 return {
@@ -40,6 +43,7 @@ class DOMAnalyzer:
             });
 
             const smallTargets = [...document.querySelectorAll('button, a, input[type="radio"], input[type="checkbox"], select')]
+                .filter(el => !(el.tagName.toLowerCase() === 'a' && el.closest('nav, p, li')))
                 .map(el => {
                     const r = el.getBoundingClientRect();
                     return {
@@ -52,7 +56,7 @@ class DOMAnalyzer:
                         y: Math.round(r.y),
                     };
                 })
-                .filter(t => t.w > 0 && t.h > 0 && (t.w < 44 || t.h < 44));
+                .filter(t => t.w > 0 && t.h > 0 && (t.w < 24 || t.h < 24));
 
             const getEffectiveBg = (el) => {
                 let cur = el;
@@ -79,12 +83,27 @@ class DOMAnalyzer:
                 })
                 .filter(s => s.text.length > 0 && s.bbox.w > 0 && s.bbox.h > 0);
 
+            const buttonStyles = [...document.querySelectorAll('button, input[type="submit"], input[type="button"]')]
+                .map(b => {
+                    const cs = getComputedStyle(b);
+                    const r = b.getBoundingClientRect();
+                    return {
+                        text: (b.innerText || b.value || 'button').replace(/\\s+/g, ' ').trim().slice(0, 25),
+                        bg: getEffectiveBg(b),
+                        radius: cs.borderRadius,
+                        h: Math.round(r.height),
+                        bbox: {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)},
+                    };
+                })
+                .filter(b => b.bbox.w > 0 && b.bbox.h > 0);
+
             return {
                 missing_lang: !document.documentElement.lang,
                 inputs_without_labels: unlabelled,
                 tab_indices: inputs.map(i => ({name: i.name || i.id || i.type, tabIndex: i.tabIndex})),
                 small_targets: smallTargets,
                 text_styles: textStyles,
+                button_styles: buttonStyles,
             };
         }"""
         )
@@ -182,4 +201,38 @@ class DOMAnalyzer:
                             agent_source="interaction",
                         )
                     )
+
+        buttons = dom.get("button_styles", [])
+        if len(buttons) >= 2:
+            radii = {b["radius"] for b in buttons}
+            colors = [self._parse_rgb(b["bg"]) for b in buttons]
+            valid_colors = [c for c in colors if c is not None]
+            max_dist = 0.0
+            for i in range(len(valid_colors)):
+                for j in range(i + 1, len(valid_colors)):
+                    c1, c2 = valid_colors[i], valid_colors[j]
+                    dist = ((c1[0] - c2[0]) ** 2 + (c1[1] - c2[1]) ** 2 + (c1[2] - c2[2]) ** 2) ** 0.5
+                    max_dist = max(max_dist, dist)
+            if len(radii) > 1 and max_dist > 65:
+                x1 = min(b["bbox"]["x"] for b in buttons)
+                y1 = min(b["bbox"]["y"] for b in buttons)
+                x2 = max(b["bbox"]["x"] + b["bbox"]["w"] for b in buttons)
+                y2 = max(b["bbox"]["y"] + b["bbox"]["h"] for b in buttons)
+                findings.append(
+                    Finding(
+                        id="INT-DOM-BTN-STYLE",
+                        claim="Action buttons have inconsistent shapes and colors",
+                        evidence=(
+                            f"DOM computed button styles differ: border-radius={sorted(radii)}, "
+                            f"background colors={[b['bg'] for b in buttons]}."
+                        ),
+                        evidence_region={"x": x1, "y": y1, "w": x2 - x1, "h": y2 - y1},
+                        severity=Severity.MEDIUM,
+                        recommendation="Use consistent button border-radius and meaningful primary/secondary hierarchy.",
+                        confidence=Confidence.VERIFIED,
+                        category="inconsistent_buttons",
+                        heuristic="H4: Consistency and standards",
+                        agent_source="interaction",
+                    )
+                )
         return findings

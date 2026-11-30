@@ -26,6 +26,9 @@ class LabelChecker:
         findings: list[Finding] = []
         text_fields = [e for e in elements if e.element_type == ElementType.TEXT_FIELD]
         labels = [e for e in elements if e.element_type in {ElementType.LABEL, ElementType.HEADING}]
+        if not labels:
+            # Without OCR/label elements we cannot prove an external label is absent from pixels alone.
+            return []
 
         for field in text_fields:
             matched_label = next((lbl for lbl in labels if self._is_label_for(lbl, field)), None)

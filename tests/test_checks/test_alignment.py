@@ -21,3 +21,13 @@ def test_detects_misaligned_form_fields():
     findings = AlignmentChecker(Config()).check_left_alignment(els)
     assert len(findings) >= 1
     assert findings[0].category == "misalignment"
+
+
+def test_clean_two_column_grid_passes():
+    els = [
+        UIElement(id="1", element_type=ElementType.TEXT_FIELD, bbox={"x": 350, "y": 100, "w": 250, "h": 38}),
+        UIElement(id="2", element_type=ElementType.TEXT_FIELD, bbox={"x": 350, "y": 180, "w": 250, "h": 38}),
+        UIElement(id="3", element_type=ElementType.TEXT_FIELD, bbox={"x": 650, "y": 100, "w": 250, "h": 38}),
+        UIElement(id="4", element_type=ElementType.DROPDOWN, bbox={"x": 650, "y": 180, "w": 250, "h": 38}),
+    ]
+    assert AlignmentChecker(Config()).check_left_alignment(els) == []

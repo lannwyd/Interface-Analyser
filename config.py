@@ -28,8 +28,8 @@ class Config:
     # WCAG 2.1 contrast thresholds
     contrast_ratio_aa_normal: float = 4.5
     contrast_ratio_aa_large: float = 3.0
-    # Minimum interactive target size (px)
-    min_target_size: int = 44
+    # Minimum interactive target size (px) — WCAG 2.2 AA 2.5.8 desktop minimum is 24x24px
+    min_target_size: int = 24
     # Minimum readable font height estimate (px)
     min_font_size_px: float = 11.0
     # Alignment & spacing tolerances (px)

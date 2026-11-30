@@ -1,0 +1,22 @@
+{
+  "screenshot": "1-registration",
+  "url": "file:///home/dali/Downloads/testIHM/1-registration.html",
+  "findings": [
+    {
+      "id": "G1-1",
+      "category": "missing_required_indicator",
+      "claim": "Required fields not marked",
+      "type": "Forms / error prevention",
+      "evidence_region": null,
+      "severity": "high"
+    },
+    {
+      "id": "G1-2",
+      "category": "inconsistent_buttons",
+      "claim": "Submit and Cancel differ in shape and color (inconsistent buttons)",
+      "type": "Consistency",
+      "evidence_region": {"x": 352, "y": 378, "w": 201, "h": 37},
+      "severity": "medium"
+    }
+  ]
+}
