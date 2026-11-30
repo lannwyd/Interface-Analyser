@@ -15,7 +15,15 @@
       "category": "inconsistent_buttons",
       "claim": "Submit and Cancel differ in shape and color (inconsistent buttons)",
       "type": "Consistency",
-      "evidence_region": {"x": 352, "y": 378, "w": 201, "h": 37},
+      "evidence_region": {"x": 353, "y": 379, "w": 200, "h": 36},
+      "severity": "medium"
+    },
+    {
+      "id": "G1-3",
+      "category": "missing_label",
+      "claim": "Inputs have no linked label (labels without for/id)",
+      "type": "Forms / accessibility",
+      "evidence_region": {"x": 353, "y": 223, "w": 574, "h": 138},
       "severity": "medium"
     }
   ]

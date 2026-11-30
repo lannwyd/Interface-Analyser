@@ -1,11 +1,18 @@
-"""Semantic DOM analyzer inspecting labels, lang, tab order, targets, placeholders, toggles, buttons, and CSS contrast."""
+"""Semantic DOM analyzer inspecting labels, lang, tab order, targets, placeholders, toggles, buttons, color-only status, heading hierarchy, and CSS contrast."""
 
+import re
 from config import Confidence, Config, Severity
 from models.finding import Finding
 from vision.color_analyzer import ColorAnalyzer
 
-DESTRUCTIVE_VERBS = ("delete", "remove", "destroy", "erase", "wipe", "terminate", "revoke", "reset all")
-SAFE_VERBS = ("save", "submit", "confirm", "update", "continue", "apply", "create")
+DESTRUCTIVE_RE = re.compile(
+    r"\b(delete|remove|destroy|erase|wipe|terminate|revoke|reset|clear|discard)\b",
+    re.IGNORECASE,
+)
+PRIMARY_RE = re.compile(
+    r"\b(send|save|submit|confirm|update|continue|apply|create|post|publish)\b",
+    re.IGNORECASE,
+)
 
 
 class DOMAnalyzer:
@@ -42,23 +49,31 @@ class DOMAnalyzer:
             };
 
             const inputs = [...document.querySelectorAll('input, select, textarea')];
-            const unlabelled = inputs.filter(i => {
+            const unlabelled = [];
+            const visuallyLabelledUnlinked = [];
+
+            for (const i of inputs) {
                 const hasFor = i.id && !!document.querySelector(`label[for="${i.id}"]`);
                 const wrapped = !!i.closest('label');
                 const aria = !!i.getAttribute('aria-label') || !!i.getAttribute('aria-labelledby');
-                const container = i.closest('.field, .form-group, fieldset');
-                const containerLabel = container && !!container.querySelector('label');
-                return !hasFor && !wrapped && !aria && !containerLabel;
-            }).map(i => {
+                if (hasFor || wrapped || aria) continue;
+
                 const r = i.getBoundingClientRect();
-                return {
+                const container = i.closest('.field, .form-group, fieldset');
+                const siblingLabel = container ? container.querySelector('label') : null;
+                const item = {
                     type: i.type || i.tagName.toLowerCase(),
-                    name: i.name || i.id || i.placeholder || 'unnamed',
+                    name: i.name || i.id || i.placeholder || (siblingLabel ? siblingLabel.innerText.trim() : 'unnamed'),
+                    labelText: siblingLabel ? siblingLabel.innerText.replace(/\\s+/g, ' ').trim() : '',
                     bbox: {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)}
                 };
-            });
+                if (siblingLabel) {
+                    visuallyLabelledUnlinked.push(item);
+                } else {
+                    unlabelled.push(item);
+                }
+            }
 
-            // Check ::placeholder computed color contrast on inputs with placeholder text
             const placeholders = inputs
                 .filter(i => i.placeholder && i.placeholder.trim().length > 0)
                 .map(i => {
@@ -77,12 +92,15 @@ class DOMAnalyzer:
                 .filter(el => !(el.tagName.toLowerCase() === 'a' && el.closest('nav, p, li')))
                 .map(el => {
                     const r = el.getBoundingClientRect();
-                    const text = (el.innerText || el.name || el.value || '').replace(/\\s+/g, ' ').trim().slice(0, 30);
+                    let text = (el.innerText || el.name || el.value || '').replace(/\\s+/g, ' ').trim().slice(0, 30);
+                    if ((el.type === 'radio' || el.type === 'checkbox') && el.closest('label')) {
+                        const lblTxt = el.closest('label').innerText.replace(/\\s+/g, ' ').trim();
+                        if (lblTxt) text = `${el.type} '${lblTxt}'`;
+                    }
                     return {
                         tag: el.tagName.toLowerCase(),
                         type: el.type || '',
                         text,
-                        ariaLabel: el.getAttribute('aria-label') || el.getAttribute('title') || '',
                         w: Math.round(r.width),
                         h: Math.round(r.height),
                         x: Math.round(r.x),
@@ -91,7 +109,6 @@ class DOMAnalyzer:
                 })
                 .filter(t => t.w > 0 && t.h > 0 && (t.w < 24 || (t.h < 24 && t.tag !== 'a')));
 
-            // Detect icon-only buttons without accessible labels (e.g. ♡, ×, +, or empty text without aria-label/title)
             const iconButtons = [...document.querySelectorAll('button, [role="button"]')]
                 .map(el => {
                     const r = el.getBoundingClientRect();
@@ -109,11 +126,18 @@ class DOMAnalyzer:
                 })
                 .filter(b => b.bbox.w > 0 && b.isIconOnly && !b.hasAria);
 
-            const textStyles = [...document.querySelectorAll('label, button, a, select, p, h1, h2, td')]
+            // Inspect all elements that directly own non-empty text nodes (catches div.err, span, p, labels, links, etc.)
+            const textStyles = [...document.querySelectorAll('p, h1, h2, h3, h4, h5, h6, label, button, a, select, td, th, li, span, div')]
+                .filter(el => {
+                    for (const node of el.childNodes) {
+                        if (node.nodeType === 3 && node.textContent.trim().length > 0) return true;
+                    }
+                    return el.tagName.toLowerCase() === 'select' || el.tagName.toLowerCase() === 'button';
+                })
                 .map(el => {
                     const cs = getComputedStyle(el);
                     const r = el.getBoundingClientRect();
-                    const cleanText = (el.innerText || el.tagName).replace(/\\s+/g, ' ').trim().slice(0, 35);
+                    const cleanText = (el.innerText || el.tagName).replace(/\\s+/g, ' ').trim().slice(0, 40);
                     return {
                         text: cleanText,
                         color: cs.color,
@@ -133,7 +157,10 @@ class DOMAnalyzer:
                         text,
                         bg: getEffectiveBg(b),
                         rawBg: cs.backgroundColor,
+                        color: cs.color,
                         radius: cs.borderRadius,
+                        fontWeight: cs.fontWeight,
+                        border: cs.border,
                         h: Math.round(r.height),
                         w: Math.round(r.width),
                         bbox: {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)},
@@ -141,7 +168,6 @@ class DOMAnalyzer:
                 })
                 .filter(b => b.bbox.w > 0 && b.bbox.h > 0);
 
-            // Detect toggle switches (explicit role=switch OR compact pill-shaped elements with no text)
             const toggles = [...document.querySelectorAll('[role="switch"], input[type="checkbox"], div, span')]
                 .filter(el => {
                     if (el.getAttribute('role') === 'switch') return true;
@@ -168,9 +194,52 @@ class DOMAnalyzer:
                     };
                 });
 
+            // Color-only status dots (small colored shapes inside cells/status elements with no text, aria-label, title, or svg)
+            const statusDots = [...document.querySelectorAll('td span, td div, [class*="dot"], [class*="status"] span, [class*="badge"]')]
+                .filter(el => {
+                    const cs = getComputedStyle(el);
+                    const r = el.getBoundingClientRect();
+                    const txt = (el.innerText || '').trim();
+                    const hasAria = !!(el.getAttribute('aria-label') || el.getAttribute('title'));
+                    const hasMedia = !!el.querySelector('svg, img');
+                    return (
+                        txt.length === 0 &&
+                        !hasAria &&
+                        !hasMedia &&
+                        r.width >= 6 && r.width <= 28 &&
+                        r.height >= 6 && r.height <= 28 &&
+                        cs.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+                        cs.backgroundColor !== 'transparent'
+                    );
+                })
+                .map(el => {
+                    const cs = getComputedStyle(el);
+                    const r = el.getBoundingClientRect();
+                    return {
+                        bg: cs.backgroundColor,
+                        bbox: {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)},
+                    };
+                });
+
+            // Heading hierarchy (h1..h6)
+            const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6')]
+                .map(h => {
+                    const cs = getComputedStyle(h);
+                    const r = h.getBoundingClientRect();
+                    return {
+                        level: parseInt(h.tagName.slice(1), 10),
+                        tag: h.tagName.toLowerCase(),
+                        text: (h.innerText || '').replace(/\\s+/g, ' ').trim().slice(0, 40),
+                        fontSize: parseFloat(cs.fontSize),
+                        bbox: {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height)},
+                    };
+                })
+                .filter(h => h.text.length > 0 && h.bbox.w > 0 && h.bbox.h > 0);
+
             return {
                 missing_lang: !document.documentElement.lang,
                 inputs_without_labels: unlabelled,
+                visually_labelled_unlinked: visuallyLabelledUnlinked,
                 placeholders,
                 tab_indices: inputs.map(i => ({name: i.name || i.id || i.type, tabIndex: i.tabIndex})),
                 small_targets: smallTargets,
@@ -178,6 +247,8 @@ class DOMAnalyzer:
                 text_styles: textStyles,
                 button_styles: buttonStyles,
                 toggles,
+                status_dots: statusDots,
+                headings,
             };
         }"""
         )
@@ -212,7 +283,28 @@ class DOMAnalyzer:
                 )
             )
 
-        # Placeholder contrast check (deduplicate identical color pairs to keep report clean)
+        unlinked = dom.get("visually_labelled_unlinked", [])
+        if unlinked:
+            names = [u["labelText"] or u["name"] for u in unlinked]
+            x1 = min(u["bbox"]["x"] for u in unlinked)
+            y1 = min(u["bbox"]["y"] for u in unlinked)
+            x2 = max(u["bbox"]["x"] + u["bbox"]["w"] for u in unlinked)
+            y2 = max(u["bbox"]["y"] + u["bbox"]["h"] for u in unlinked)
+            findings.append(
+                Finding(
+                    id="INT-DOM-UNLINKED-LABELS",
+                    claim=f"{len(unlinked)} form input(s) have unlinked <label> elements (missing for/id attributes)",
+                    evidence=f"Visual labels {names} exist in field containers without matching for='...' and id='...' linkage.",
+                    evidence_region={"x": x1, "y": y1, "w": x2 - x1, "h": y2 - y1},
+                    severity=Severity.MEDIUM,
+                    recommendation="Add matching id attributes to inputs and for='...' attributes to every <label>.",
+                    confidence=Confidence.VERIFIED,
+                    category="missing_label",
+                    heuristic="H6: Recognition rather than recall",
+                    agent_source="interaction",
+                )
+            )
+
         seen_ph_colors: set[tuple[str, str]] = set()
         for idx, ph in enumerate(dom.get("placeholders", [])):
             fg = self._parse_rgb(ph["color"])
@@ -253,14 +345,13 @@ class DOMAnalyzer:
                 )
             )
 
-        # Group repeated identical small targets (e.g. multiple product cards with 20px '♡' buttons)
         small_groups: dict[tuple[str, str, int, int], list[dict]] = {}
         for tgt in dom["small_targets"]:
-            key = (tgt["tag"], tgt["text"], tgt["w"], tgt["h"])
+            key = (tgt["tag"], tgt["type"], tgt["w"], tgt["h"])
             small_groups.setdefault(key, []).append(tgt)
-        for idx, ((tag, text, w, h), items) in enumerate(small_groups.items()):
+        for idx, ((tag, ttype, w, h), items) in enumerate(small_groups.items()):
             first = items[0]
-            label = text or tag
+            label = first["text"] or ttype or tag
             count_note = f" ({len(items)} instances)" if len(items) > 1 else ""
             findings.append(
                 Finding(
@@ -276,7 +367,6 @@ class DOMAnalyzer:
                 )
             )
 
-        # Icon-only buttons without accessible labels
         icon_groups: dict[str, list[dict]] = {}
         for ib in dom.get("icon_buttons", []):
             icon_groups.setdefault(ib["text"] or "icon", []).append(ib)
@@ -332,9 +422,13 @@ class DOMAnalyzer:
                         )
                     )
 
-        # Button style consistency & destructive action differentiation
         buttons = dom.get("button_styles", [])
-        solid_buttons = [b for b in buttons if b["rawBg"] not in ("rgba(0, 0, 0, 0)", "transparent") and any(ch.isalnum() for ch in b["text"])]
+        solid_buttons = [
+            b
+            for b in buttons
+            if b["rawBg"] not in ("rgba(0, 0, 0, 0)", "transparent")
+            and any(ch.isalnum() for ch in b["text"])
+        ]
         if len(solid_buttons) >= 2:
             radii = {b["radius"] for b in solid_buttons}
             valid_colors = [c for c in (self._parse_rgb(b["bg"]) for b in solid_buttons) if c is not None]
@@ -365,32 +459,45 @@ class DOMAnalyzer:
                     )
                 )
 
-            # Check destructive buttons styled identically to safe primary buttons
-            destructive = [b for b in solid_buttons if any(v in b["text"].lower() for v in DESTRUCTIVE_VERBS)]
-            safe = [b for b in solid_buttons if any(v in b["text"].lower() for v in SAFE_VERBS)]
+            destructive = [b for b in solid_buttons if DESTRUCTIVE_RE.search(b["text"])]
+            primary = [
+                b
+                for b in solid_buttons
+                if PRIMARY_RE.search(b["text"]) and not DESTRUCTIVE_RE.search(b["text"])
+            ]
             for db in destructive:
                 db_rgb = self._parse_rgb(db["bg"])
                 if not db_rgb:
                     continue
                 is_red_danger = db_rgb[0] > db_rgb[1] + 50 and db_rgb[0] > db_rgb[2] + 50
-                matches_safe_style = any(
-                    self._parse_rgb(sb["bg"]) == db_rgb and sb["radius"] == db["radius"]
-                    for sb in safe
-                )
-                if not is_red_danger and matches_safe_style:
+                identical_neighbors = [
+                    pb
+                    for pb in primary
+                    if pb["bg"] == db["bg"]
+                    and pb["color"] == db["color"]
+                    and pb["radius"] == db["radius"]
+                ]
+                if not is_red_danger and identical_neighbors:
+                    x1 = min([db["bbox"]["x"]] + [p["bbox"]["x"] for p in identical_neighbors])
+                    y1 = min([db["bbox"]["y"]] + [p["bbox"]["y"] for p in identical_neighbors])
+                    x2 = max([db["bbox"]["x"] + db["bbox"]["w"]] + [p["bbox"]["x"] + p["bbox"]["w"] for p in identical_neighbors])
+                    y2 = max([db["bbox"]["y"] + db["bbox"]["h"]] + [p["bbox"]["y"] + p["bbox"]["h"] for p in identical_neighbors])
                     findings.append(
                         Finding(
                             id="INT-DOM-DESTRUCTIVE",
-                            claim=f"Destructive action '{db['text']}' looks identical to primary safe action",
-                            evidence=(
-                                f"Button '{db['text']}' shares primary style (bg={db['bg']}, radius={db['radius']}) "
-                                f"directly alongside safe action(s) {[s['text'] for s in safe]}."
+                            claim=(
+                                f"Primary action '{identical_neighbors[0]['text']}' and risky action '{db['text']}' "
+                                "look identical with no clear primary visual hierarchy"
                             ),
-                            evidence_region=db["bbox"],
+                            evidence=(
+                                f"Buttons share identical styling (bg={db['bg']}, color={db['color']}, radius={db['radius']}) "
+                                "with no primary highlight or danger differentiation."
+                            ),
+                            evidence_region={"x": x1, "y": y1, "w": x2 - x1, "h": y2 - y1},
                             severity=Severity.HIGH,
                             recommendation=(
-                                f"Distinguish '{db['text']}' with danger styling (e.g. red fill/outline), "
-                                "visual separation, and a confirmation dialog."
+                                f"Make '{identical_neighbors[0]['text']}' visually prominent and style '{db['text']}' "
+                                "as a clearly separated danger/secondary action with confirmation."
                             ),
                             confidence=Confidence.VERIFIED,
                             category="destructive_button_unmarked",
@@ -399,7 +506,6 @@ class DOMAnalyzer:
                         )
                     )
 
-        # Toggle switch state differentiation check
         toggles = dom.get("toggles", [])
         if len(toggles) >= 2:
             toggle_colors = [c for c in (self._parse_rgb(t["bg"]) for t in toggles) if c is not None]
@@ -431,5 +537,61 @@ class DOMAnalyzer:
                             agent_source="interaction",
                         )
                     )
+
+        dots = dom.get("status_dots", [])
+        distinct_dot_colors = {d["bg"] for d in dots}
+        if len(dots) >= 2 and len(distinct_dot_colors) >= 2:
+            x1 = min(d["bbox"]["x"] for d in dots)
+            y1 = min(d["bbox"]["y"] for d in dots)
+            x2 = max(d["bbox"]["x"] + d["bbox"]["w"] for d in dots)
+            y2 = max(d["bbox"]["y"] + d["bbox"]["h"] for d in dots)
+            findings.append(
+                Finding(
+                    id="INT-DOM-COLOR-ONLY",
+                    claim=f"Status is conveyed by color dots only ({len(dots)} instances) without text or icons",
+                    evidence=(
+                        f"Detected {len(dots)} small textless colored indicators across {len(distinct_dot_colors)} colors "
+                        f"{sorted(distinct_dot_colors)} with no text label, aria-label, or icon shape."
+                    ),
+                    evidence_region={"x": x1, "y": y1, "w": x2 - x1, "h": y2 - y1},
+                    severity=Severity.HIGH,
+                    recommendation="Pair each status color with explicit text (e.g. 'Active', 'Failed') or distinct accessible icons (WCAG 1.4.1).",
+                    confidence=Confidence.VERIFIED,
+                    category="color_only_indicator",
+                    heuristic="H1: Visibility of system status",
+                    agent_source="interaction",
+                )
+            )
+
+        headings = dom.get("headings", [])
+        for i in range(len(headings)):
+            for j in range(i + 1, len(headings)):
+                hi, hj = headings[i], headings[j]
+                if hi["level"] < hj["level"] and hi["fontSize"] < hj["fontSize"]:
+                    x1 = min(hi["bbox"]["x"], hj["bbox"]["x"])
+                    y1 = min(hi["bbox"]["y"], hj["bbox"]["y"])
+                    x2 = max(hi["bbox"]["x"] + hi["bbox"]["w"], hj["bbox"]["x"] + hj["bbox"]["w"])
+                    y2 = max(hi["bbox"]["y"] + hi["bbox"]["h"], hj["bbox"]["y"] + hj["bbox"]["h"])
+                    findings.append(
+                        Finding(
+                            id="INT-DOM-HEADING-HIERARCHY",
+                            claim=(
+                                f"Inverted heading hierarchy: <{hi['tag']}> ({hi['fontSize']:.0f}px) is smaller than "
+                                f"<{hj['tag']}> ({hj['fontSize']:.0f}px)"
+                            ),
+                            evidence=(
+                                f"<{hi['tag']}> '{hi['text']}' computed font-size is {hi['fontSize']}px, "
+                                f"smaller than subordinate <{hj['tag']}> '{hj['text']}' at {hj['fontSize']}px."
+                            ),
+                            evidence_region={"x": x1, "y": y1, "w": x2 - x1, "h": y2 - y1},
+                            severity=Severity.MEDIUM,
+                            recommendation=f"Ensure <{hi['tag']}> is larger and visually more prominent than <{hj['tag']}>.",
+                            confidence=Confidence.VERIFIED,
+                            category="weak_hierarchy",
+                            heuristic="H8: Aesthetic and minimalist design",
+                            agent_source="interaction",
+                        )
+                    )
+                    break
 
         return findings

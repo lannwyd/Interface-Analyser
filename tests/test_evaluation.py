@@ -62,3 +62,18 @@ def test_kappa_actionability_reproducibility_and_baseline(tmp_path):
     comp = compare_agentic_vs_baseline(ag_path, bl_path, gt_path)
     assert comp["agentic"]["f1"] == 1.0
     assert comp["single_vlm_baseline"]["f1"] == 0.0
+
+
+def test_accepted_categories_matching():
+    gt_composite = {
+        "id": "G2-2",
+        "category": "small_text",
+        "accepted_categories": ["small_text", "low_contrast"],
+        "evidence_region": {"x": 463, "y": 413, "w": 354, "h": 14},
+    }
+    sys_contrast = {
+        "id": "INT-002",
+        "category": "low_contrast",
+        "evidence_region": {"x": 463, "y": 413, "w": 354, "h": 14},
+    }
+    assert findings_match(sys_contrast, gt_composite)

@@ -42,11 +42,46 @@ def _deduplicate_findings(findings: list[Finding]) -> list[Finding]:
 
 
 def recommendation_agent(state: EvaluationState) -> dict:
-    """Aggregate findings from all specialist agents, deduplicate, sort by severity, and re-number."""
+    """Aggregate findings from all specialist agents, reconcile against DOM truth, deduplicate, and number."""
+    dom_data = state.get("dom_data")
+    has_dom = dom_data is not None
+
+    layout_findings = [
+        f
+        for f in state.get("layout_findings", [])
+        # Data tables naturally have tight 1px row borders and wider outer margins; do not flag as ungrouped forms.
+        if not (
+            has_dom
+            and dom_data.get("table_count", 0) > 0
+            and dom_data.get("input_count", 0) <= 2
+            and f.category == "poor_grouping"
+        )
+    ]
+
+    acc_findings = [
+        f
+        for f in state.get("accessibility_findings", [])
+        # When Playwright inspected the live DOM, rely on DOM target measurements rather than contour guesses.
+        if not (has_dom and f.category == "small_target")
+    ]
+
+    heuristic_findings = []
+    for f in state.get("heuristic_findings", []):
+        if has_dom:
+            if f.category == "missing_required_indicator" and (
+                dom_data.get("has_required_markers") or dom_data.get("input_count", 0) < 3
+            ):
+                continue
+            if f.category == "missing_feedback" and (
+                dom_data.get("has_visible_feedback") or dom_data.get("input_count", 0) < 3
+            ):
+                continue
+        heuristic_findings.append(f)
+
     all_findings = (
-        state.get("layout_findings", [])
-        + state.get("accessibility_findings", [])
-        + state.get("heuristic_findings", [])
+        layout_findings
+        + acc_findings
+        + heuristic_findings
         + state.get("interaction_findings", [])
     )
 

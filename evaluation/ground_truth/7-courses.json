@@ -1,0 +1,22 @@
+{
+  "screenshot": "7-courses",
+  "url": "file:///home/dali/Downloads/testIHM/7-courses.html",
+  "findings": [
+    {
+      "id": "G7-1",
+      "category": "color_only_indicator",
+      "claim": "Status is shown by color dots only, no text or icon",
+      "type": "Accessibility (color only)",
+      "evidence_region": {"x": 819, "y": 325, "w": 12, "h": 165},
+      "severity": "high"
+    },
+    {
+      "id": "G7-2",
+      "category": "weak_hierarchy",
+      "claim": "Page title (h1, 15px) is smaller than section title (h2, 30px): wrong hierarchy",
+      "type": "Visual hierarchy",
+      "evidence_region": {"x": 276, "y": 87, "w": 728, "h": 65},
+      "severity": "medium"
+    }
+  ]
+}

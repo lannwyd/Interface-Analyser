@@ -94,3 +94,26 @@ def test_validation_enforces_possible_issue_prefix(sample_finding):
     assert v[0].claim.startswith("Possible issue:")
     assert "requires verification" in v[0].validation_status
     assert "incomplete" in v[1].validation_status
+
+
+def test_recommendation_reconciles_dom_ground_truth(sample_finding):
+    req = sample_finding.model_copy(
+        update={"id": "H-REQ", "category": "missing_required_indicator", "agent_source": "heuristic"}
+    )
+    fb = sample_finding.model_copy(
+        update={"id": "H-FB", "category": "missing_feedback", "agent_source": "heuristic"}
+    )
+    grp = sample_finding.model_copy(
+        update={"id": "L-GRP", "category": "poor_grouping", "agent_source": "layout"}
+    )
+    state = _base_state()
+    state["heuristic_findings"] = [req, fb]
+    state["layout_findings"] = [grp]
+    state["dom_data"] = {
+        "input_count": 1,
+        "table_count": 1,
+        "has_required_markers": True,
+        "has_visible_feedback": True,
+    }
+    out = recommendation_agent(state)
+    assert out["recommendations"] == []

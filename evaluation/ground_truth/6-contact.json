@@ -1,0 +1,23 @@
+{
+  "screenshot": "6-contact",
+  "url": "file:///home/dali/Downloads/testIHM/6-contact.html",
+  "findings": [
+    {
+      "id": "G6-1",
+      "category": "low_contrast",
+      "claim": "Error message is pale red (#fca5a5 on white, about 1.9:1 contrast)",
+      "type": "Accessibility / contrast",
+      "evidence_region": {"x": 353, "y": 388, "w": 574, "h": 18},
+      "severity": "high"
+    },
+    {
+      "id": "G6-2",
+      "category": "destructive_button_unmarked",
+      "accepted_categories": ["destructive_button_unmarked", "inconsistent_buttons"],
+      "claim": "Send message and Reset form look identical: no primary action, and Reset is risky next to Send",
+      "type": "Visual hierarchy / error prevention",
+      "evidence_region": {"x": 353, "y": 656, "w": 291, "h": 44},
+      "severity": "high"
+    }
+  ]
+}

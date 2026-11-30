@@ -22,16 +22,26 @@ class PageLoader:
                 await browser.close()
 
     async def extract_dom_summary(self, page) -> dict:
-        """Return compact DOM metrics for reporting."""
+        """Return structured DOM metrics for accurate cross-agent reconciliation."""
         return await page.evaluate(
             """() => {
             const inputs = [...document.querySelectorAll('input, select, textarea')];
             const buttons = [...document.querySelectorAll('button, [role="button"]')];
             const links = [...document.querySelectorAll('a')];
+            const tables = [...document.querySelectorAll('table')];
+            const bodyText = document.body ? document.body.innerText : '';
+            const hasRequiredAttr = inputs.some(i => i.required || i.getAttribute('aria-required') === 'true');
+            const hasRequiredText = /\\*/.test(bodyText) || /\\brequired\\b/i.test(bodyText);
+            const hasFeedbackEl = !!document.querySelector(
+                '.err, .error, .success, [role="alert"], [aria-live], .progress, .steps'
+            );
             return {
                 input_count: inputs.length,
                 button_count: buttons.length,
                 link_count: links.length,
+                table_count: tables.length,
+                has_required_markers: hasRequiredAttr || hasRequiredText,
+                has_visible_feedback: hasFeedbackEl,
                 title: document.title,
                 lang: document.documentElement.lang,
             };

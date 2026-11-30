@@ -41,8 +41,9 @@ def findings_match(
 ) -> bool:
     """Matching rule (Slide 15): same underlying usability category AND same interface region."""
     sys_cat = (sys_finding.get("category") or "").strip().lower()
-    gt_cat = (gt_finding.get("category") or "").strip().lower()
-    if not sys_cat or sys_cat != gt_cat:
+    raw_gt_cats = gt_finding.get("accepted_categories") or [gt_finding.get("category") or ""]
+    gt_cats = {c.strip().lower() for c in raw_gt_cats if c and c.strip()}
+    if not sys_cat or sys_cat not in gt_cats:
         return False
 
     sys_reg = sys_finding.get("evidence_region")

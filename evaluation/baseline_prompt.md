@@ -15,7 +15,8 @@ For every usability or accessibility problem you observe, output a JSON object i
     "poor_grouping", "weak_hierarchy", "inconsistent_buttons",
     "missing_label", "ambiguous_label", "unclear_placeholder",
     "missing_required_indicator", "missing_feedback", "missing_escape",
-    "cramped_navigation", "visual_clutter", "broken_tab_order", "missing_lang"
+    "cramped_navigation", "visual_clutter", "broken_tab_order", "missing_lang",
+    "destructive_button_unmarked", "unclear_toggle_state", "color_only_indicator"
   ]
 - "claim": concise description of the problem
 - "evidence": visible proof from the screenshot (or state clearly if uncertain)
