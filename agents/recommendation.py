@@ -7,13 +7,18 @@ from vision.element_detector import compute_iou
 
 SEVERITY_RANK = {Severity.HIGH: 0, Severity.MEDIUM: 1, Severity.LOW: 2}
 CONFIDENCE_RANK = {Confidence.VERIFIED: 0, Confidence.PROBABLE: 1, Confidence.POSSIBLE: 2}
+SOURCE_RANK = {"interaction": 0, "accessibility": 1, "heuristic": 2, "layout": 3}
 
 
 def _deduplicate_findings(findings: list[Finding]) -> list[Finding]:
     """Merge duplicate findings sharing category and overlapping region (or global category)."""
     sorted_input = sorted(
         findings,
-        key=lambda f: (CONFIDENCE_RANK.get(f.confidence, 9), SEVERITY_RANK.get(f.severity, 9)),
+        key=lambda f: (
+            CONFIDENCE_RANK.get(f.confidence, 9),
+            SOURCE_RANK.get(f.agent_source, 9),
+            SEVERITY_RANK.get(f.severity, 9),
+        ),
     )
     kept: list[Finding] = []
     for cand in sorted_input:

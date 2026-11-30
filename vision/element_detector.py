@@ -99,11 +99,15 @@ class ElementDetector:
             "aspect_ratio": round(aspect, 2),
         }
 
-        if 14 <= w <= 34 and 14 <= h <= 34 and 0.75 <= aspect <= 1.35:
+        if 16 <= w <= 34 and 16 <= h <= 34 and 0.8 <= aspect <= 1.25:
             if self._is_closed_toggle_control(crop_bgr):
                 return (
                     ElementType.RADIO if corner_roundness > 0.25 else ElementType.CHECKBOX
                 ), style_meta
+            return ElementType.UNKNOWN, style_meta
+
+        # Small filled pill switches (e.g. 44x24px toggles) are not full action buttons.
+        if style_meta["is_filled"] and w <= 62 and h <= 30 and 1.4 <= aspect <= 2.6 and corner_roundness >= 0.30:
             return ElementType.UNKNOWN, style_meta
 
         if h >= 120 and w >= 200:

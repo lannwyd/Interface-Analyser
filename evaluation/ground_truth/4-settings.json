@@ -1,0 +1,22 @@
+{
+  "screenshot": "4-settings",
+  "url": "file:///home/dali/Downloads/testIHM/4-settings.html",
+  "findings": [
+    {
+      "id": "G4-1",
+      "category": "unclear_toggle_state",
+      "claim": "Toggle ON and OFF colors are almost the same, no text state",
+      "type": "Visibility of system status",
+      "evidence_region": {"x": 884, "y": 211, "w": 44, "h": 130},
+      "severity": "high"
+    },
+    {
+      "id": "G4-2",
+      "category": "destructive_button_unmarked",
+      "claim": "Delete account looks like a normal primary button, next to Save",
+      "type": "Error prevention",
+      "evidence_region": {"x": 506, "y": 382, "w": 152, "h": 36},
+      "severity": "high"
+    }
+  ]
+}

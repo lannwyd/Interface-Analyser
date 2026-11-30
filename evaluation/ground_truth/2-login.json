@@ -1,0 +1,23 @@
+{
+  "screenshot": "2-login",
+  "url": "file:///home/dali/Downloads/testIHM/2-login.html",
+  "findings": [
+    {
+      "id": "G2-1",
+      "category": "low_contrast",
+      "claim": "Placeholder text has very low contrast (#d1d5db on white)",
+      "type": "Accessibility",
+      "evidence_region": {"x": 463, "y": 223, "w": 354, "h": 38},
+      "severity": "high"
+    },
+    {
+      "id": "G2-2",
+      "category": "small_text",
+      "accepted_categories": ["small_text", "low_contrast"],
+      "claim": "Forgot password? is tiny (10px) and low contrast (#b0b7c3)",
+      "type": "Accessibility / Visibility",
+      "evidence_region": {"x": 463, "y": 413, "w": 354, "h": 14},
+      "severity": "medium"
+    }
+  ]
+}

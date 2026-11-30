@@ -23,6 +23,7 @@ def test_heuristic_engine_marks_static_feedback_as_possible_issue():
     fields = [
         UIElement(id="f1", element_type=ElementType.TEXT_FIELD, bbox={"x": 40, "y": 50, "w": 200, "h": 36}),
         UIElement(id="f2", element_type=ElementType.TEXT_FIELD, bbox={"x": 40, "y": 100, "w": 200, "h": 36}),
+        UIElement(id="f3", element_type=ElementType.TEXT_FIELD, bbox={"x": 40, "y": 150, "w": 200, "h": 36}),
     ]
     ocr = [{"text": "Full Name", "bbox": {"x": 40, "y": 30, "w": 70, "h": 14}, "confidence": 90.0}]
     findings = HeuristicEngine().evaluate_all(fields, ocr)
@@ -30,3 +31,12 @@ def test_heuristic_engine_marks_static_feedback_as_possible_issue():
     assert len(status_findings) == 1
     assert status_findings[0].confidence == Confidence.POSSIBLE
     assert any(f.category == "missing_required_indicator" for f in findings)
+
+
+def test_heuristic_engine_skips_progress_and_required_noise_on_two_field_login():
+    fields = [
+        UIElement(id="f1", element_type=ElementType.TEXT_FIELD, bbox={"x": 40, "y": 50, "w": 200, "h": 36}),
+        UIElement(id="f2", element_type=ElementType.TEXT_FIELD, bbox={"x": 40, "y": 100, "w": 200, "h": 36}),
+    ]
+    findings = HeuristicEngine().evaluate_all(fields, [])
+    assert not any(f.category in {"missing_feedback", "missing_required_indicator"} for f in findings)

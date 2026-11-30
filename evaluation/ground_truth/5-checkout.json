@@ -1,0 +1,22 @@
+{
+  "screenshot": "5-checkout",
+  "url": "file:///home/dali/Downloads/testIHM/5-checkout.html",
+  "findings": [
+    {
+      "id": "G5-1",
+      "category": "poor_grouping",
+      "claim": "No grouping of shipping vs payment fields (same spacing, no headings)",
+      "type": "Layout / grouping",
+      "evidence_region": null,
+      "severity": "medium"
+    },
+    {
+      "id": "G5-2",
+      "category": "missing_feedback",
+      "claim": "No step or progress indicator",
+      "type": "Visibility of system status",
+      "evidence_region": null,
+      "severity": "high"
+    }
+  ]
+}

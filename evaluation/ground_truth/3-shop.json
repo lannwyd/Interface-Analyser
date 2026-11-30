@@ -1,0 +1,23 @@
+{
+  "screenshot": "3-shop",
+  "url": "file:///home/dali/Downloads/testIHM/3-shop.html",
+  "findings": [
+    {
+      "id": "G3-1",
+      "category": "inconsistent_buttons",
+      "claim": "Add to cart style differs on card 2 (green pill vs blue)",
+      "type": "Consistency",
+      "evidence_region": {"x": 223, "y": 282, "w": 834, "h": 36},
+      "severity": "medium"
+    },
+    {
+      "id": "G3-2",
+      "category": "small_target",
+      "accepted_categories": ["small_target", "missing_label"],
+      "claim": "Heart icons are 20px, icon-only, no label",
+      "type": "Accessibility / target size",
+      "evidence_region": {"x": 445, "y": 290, "w": 20, "h": 20},
+      "severity": "high"
+    }
+  ]
+}

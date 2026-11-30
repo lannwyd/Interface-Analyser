@@ -36,7 +36,8 @@ class HeuristicEngine:
         self, elements: list[UIElement], ocr_texts: list[dict], has_url: bool
     ) -> list[Finding]:
         fields = [e for e in elements if e.element_type == ElementType.TEXT_FIELD]
-        if len(fields) < 2:
+        # Simple 2-field forms (e.g. Email + Password login) rarely require a step/progress indicator.
+        if len(fields) < 3:
             return []
         status_keywords = (
             "step",
@@ -99,7 +100,8 @@ class HeuristicEngine:
         self, elements: list[UIElement], ocr_texts: list[dict]
     ) -> list[Finding]:
         fields = [e for e in elements if e.element_type == ElementType.TEXT_FIELD]
-        if len(fields) < 2:
+        # Simple 1-2 field forms (like login) have self-evident mandatory fields; check larger forms (>=3 fields).
+        if len(fields) < 3:
             return []
         has_required_marker = any(
             "*" in t["text"] or "required" in t["text"].lower() for t in ocr_texts
