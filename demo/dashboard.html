@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard — Enrollment Overview</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .dash-wrap {
+      max-width: 820px;
+      margin: 24px auto;
+      background: #ffffff;
+      padding: 20px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+    }
+    .toolbar {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+    /* INTENTIONAL: Tiny 22x22px icon buttons cramped together */
+    .icon-btn {
+      width: 22px;
+      height: 22px;
+      font-size: 10px;
+      padding: 0;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 8px 6px;
+      text-align: left;
+    }
+    /* INTENTIONAL: Low contrast muted cell text */
+    .muted-status {
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">ADMIN CONSOLE</div>
+    <nav class="topbar-nav">
+      <a href="#overview">Overview</a>
+      <a href="#students">Students</a>
+      <a href="#courses">Courses</a>
+      <a href="#reports">Reports</a>
+      <a href="#settings">Settings</a>
+    </nav>
+  </header>
+
+  <main class="dash-wrap">
+    <!-- INTENTIONAL: No active page indicator / breadcrumb -->
+    <div class="toolbar">
+      <input type="text" placeholder="Filter records..." style="width: 240px;">
+      <button type="button" class="icon-btn" title="Refresh">R</button>
+      <button type="button" class="icon-btn" title="Export">E</button>
+      <button type="button" class="icon-btn" title="Delete">X</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Student</th>
+          <th>Program</th>
+          <th>Status</th>
+          <th></th> <!-- INTENTIONAL: Blank action column header -->
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Amira K.</td>
+          <td>Computer Science</td>
+          <td class="muted-status">Pending review</td>
+          <td>
+            <button type="button" class="icon-btn">V</button>
+            <button type="button" class="icon-btn">D</button>
+          </td>
+        </tr>
+        <tr>
+          <td>Yacine B.</td>
+          <td>Electrical Eng.</td>
+          <td class="muted-status">Approved</td>
+          <td>
+            <button type="button" class="icon-btn">V</button>
+            <button type="button" class="icon-btn">D</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

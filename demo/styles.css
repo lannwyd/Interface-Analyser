@@ -1,0 +1,146 @@
+/* Shared demo stylesheet containing intentional usability & accessibility defects */
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: #f1f5f9;
+  margin: 0;
+  padding: 0;
+  color: #1e293b;
+}
+
+.topbar {
+  background: #1e3a8a;
+  color: #ffffff;
+  padding: 14px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.topbar-brand {
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  font-size: 16px;
+}
+
+/* INTENTIONAL: Cramped navigation links with low-contrast muted color */
+.topbar-nav a {
+  color: #64748b;
+  text-decoration: none;
+  margin-left: 4px;
+  font-size: 13px;
+}
+
+.form-container {
+  max-width: 560px;
+  margin: 28px auto;
+  background: #ffffff;
+  padding: 28px 32px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+}
+
+h1 {
+  font-size: 22px;
+  color: #0f172a;
+  margin: 0 0 6px 0;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: #475569;
+  margin: 0 0 20px 0;
+}
+
+.field {
+  margin-bottom: 14px;
+}
+
+label.field-label {
+  display: block;
+  font-size: 13px;
+  color: #334155;
+  margin-bottom: 4px;
+}
+
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="tel"],
+select {
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+  font-size: 14px;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+/* INTENTIONAL: Pale placeholder fails WCAG AA contrast (#cccccc on #ffffff -> ~1.6:1) */
+::placeholder {
+  color: #cccccc;
+}
+
+/* INTENTIONAL: Misaligned fields breaking vertical grid alignment */
+.offset-sm {
+  padding-left: 24px;
+}
+
+.offset-md {
+  padding-left: 44px;
+}
+
+/* INTENTIONAL: Tiny 20x20px interactive radio targets (< 44px minimum) */
+input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+
+.radio-group {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.radio-option {
+  font-size: 13px;
+  color: #334155;
+}
+
+/* INTENTIONAL: Tiny 10px font in dropdown */
+select.tiny-select {
+  font-size: 10px;
+}
+
+/* INTENTIONAL: Inconsistent button heights, colors, and shapes (Slide 12 style) */
+.button-row {
+  margin-top: 22px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.btn-submit {
+  background: #1d4ed8;
+  color: #ffffff;
+  border: none;
+  padding: 12px 32px;
+  border-radius: 3px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-cancel {
+  background: #0f766e;
+  color: #ffffff;
+  border: none;
+  padding: 7px 22px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+}

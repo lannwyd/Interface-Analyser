@@ -1,0 +1,26 @@
+# Core Vision & OCR
+opencv-python>=4.8.0
+pytesseract>=0.3.10
+Pillow>=10.0.0
+numpy>=1.24.0
+
+# Deterministic Agent Orchestration (no LLM API keys required)
+langgraph>=0.2.0
+langchain-core>=0.3.0
+
+# Browser Automation
+playwright>=1.40.0
+
+# Web UI
+streamlit>=1.30.0
+
+# Data Schemas & Reporting
+pydantic>=2.5.0
+jinja2>=3.1.0
+
+# Testing
+pytest>=7.4.0
+pytest-cov>=4.1.0
+
+# Evaluation Metrics
+scikit-learn>=1.3.0

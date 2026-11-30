@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<!-- INTENTIONAL DEFECT 1: Missing lang attribute on <html> -->
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>University Portal — Student Registration</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">UNIVERSITY PORTAL</div>
+    <nav class="topbar-nav">
+      <a href="#home">Home</a>
+      <a href="#help">Help</a>
+      <a href="#login">Log in</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </header>
+
+  <main class="form-container">
+    <h1>Student registration</h1>
+    <p class="subtitle">Complete the form below to continue.</p>
+
+    <!-- INTENTIONAL: Flat form with 7+ fields, zero section headings/dividers, and zero '*' required markers -->
+    <form onsubmit="return false;">
+      <div class="field">
+        <!-- INTENTIONAL: Short ambiguous label + generic placeholder -->
+        <label class="field-label" for="full-name">Name</label>
+        <input id="full-name" name="full_name" type="text" placeholder="Enter here">
+      </div>
+
+      <!-- INTENTIONAL: Email field has NO <label> or aria-label, only placeholder -->
+      <div class="field offset-sm">
+        <input id="email" name="email" type="email" placeholder="Email address">
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="phone">Phone Number</label>
+        <!-- INTENTIONAL: Explicit positive tabindex disrupts natural keyboard tab flow -->
+        <input id="phone" name="phone" type="tel" placeholder="+213 555 00 00" tabindex="99">
+      </div>
+
+      <div class="field offset-md">
+        <label class="field-label" for="dob">Date</label>
+        <input id="dob" name="dob" type="text" placeholder="DD/MM/YYYY">
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="student-id">Student ID</label>
+        <input id="student-id" name="student_id" type="text" placeholder="Enter here">
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="department">Program</label>
+        <!-- INTENTIONAL: 10px tiny select font -->
+        <select id="department" name="department" class="tiny-select">
+          <option value="">Choose</option>
+          <option value="cs">Computer Science</option>
+          <option value="ee">Electrical Engineering</option>
+          <option value="me">Mechanical Engineering</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <span class="field-label">Level</span>
+        <div class="radio-group">
+          <!-- INTENTIONAL: Tiny 20x20px radio targets -->
+          <label class="radio-option"><input type="radio" name="level" value="l1"> L1</label>
+          <label class="radio-option"><input type="radio" name="level" value="l2"> L2</label>
+          <label class="radio-option"><input type="radio" name="level" value="l3"> L3</label>
+          <label class="radio-option"><input type="radio" name="level" value="m1"> M1</label>
+          <label class="radio-option"><input type="radio" name="level" value="m2"> M2</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="password">Password</label>
+        <input id="password" name="password" type="password" placeholder="Enter here">
+      </div>
+
+      <!-- INTENTIONAL: Inconsistent button shapes/heights & NO visible validation/feedback on click -->
+      <div class="button-row">
+        <button type="submit" class="btn-submit">SUBMIT</button>
+        <button type="button" class="btn-cancel">Cancel</button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>
